@@ -139,3 +139,32 @@ h2,#vision h2{font-size:clamp(23px,6.6vw,32px)}
 .scroll i{height:18px}.scroll i:after{content:"";display:block;transform:translate(-2px,11px) rotate(45deg);width:5px;height:5px;border-right:1px solid white;border-bottom:1px solid white}
 }
 @media(max-height:540px){.flying .scroll{display:none}}
+/* Keep the control labels legible over backlit cloud banks. */
+.rail{background:#09243fc2;border-radius:22px;padding:12px 7px;right:3%;font-size:11px;pointer-events:none}
+.on-sky .masthead{background:linear-gradient(#061d36d6,#08264399 62%,transparent)}
+.caption:before{height:155%;background:linear-gradient(transparent,#061c37a8 65%,#061c37c9)}
+.caption small{font-size:11px}
+.hero-text:before{background:radial-gradient(ellipse at 34% 50%,#071e38ba 18%,#081e398c 44%,transparent 71%)}
+#vision:focus{outline:none}
+.screen{overflow-anchor:none}
+@media(max-width:850px){
+ .caption:before{height:125%;background:linear-gradient(transparent,#061c37a8 42%,#061c37c9)}
+ .caption small{font-size:10px}
+ .floor-nav a{min-height:46px}
+ .rail{right:2.5%;padding:10px 6px}
+ .rail div{height:60px}
+}
+@media(max-width:620px){
+ .hero-text:before{width:116%;background:radial-gradient(ellipse at 38% 50%,#051d36bf 20%,#061e398f 48%,transparent 71%)}
+ .rail{top:63%}
+ .rail div{height:46px}
+ .flying .scroll{bottom:calc(130px + env(safe-area-inset-bottom))}
+ .caption:before{height:150%;background:linear-gradient(transparent,#051c37b0 41%,#051c37c9 70%)}
+}
+@media(max-width:355px){.caption small{font-size:9px}}
+@media(max-height:540px){.flying .scroll{display:none}.rail{top:48%}.rail div{height:36px}.hero-text{padding-top:8px}}
+/* Reserve space for the portrait product image before it is loaded. */
+.feature{grid-template-columns:42% 58%}
+.feature img{display:block;height:auto;max-height:none;aspect-ratio:2/3;object-fit:cover;width:min(100%,400px);justify-self:center}
+@media(max-width:850px){.feature{grid-template-columns:1fr}.feature img{width:100%;height:clamp(300px,106vw,480px);object-position:50% 62%}}
+@media(min-width:851px){.feature{padding-left:var(--pad)}}

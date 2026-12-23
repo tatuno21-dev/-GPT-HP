@@ -9,7 +9,7 @@ const file=k=>'flight/'+(vertical.matches?'P':'W')+k+'.mp4';
 const topY=()=>Math.max(0,window.scrollY);
 function dispose(v){v.onloadeddata=v.onseeked=v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}
 function unloop(){clearTimeout(hold);hold=0;if(idle){dispose(idle);idle=null}}
-function clear(){unloop();for(const v of cache.values())dispose(v);cache.clear();active=null;shown=-1}
+function clear(){cancelAnimationFrame(raf);raf=0;last=0;unloop();for(const v of cache.values())dispose(v);cache.clear();active=null;shown=-1}
 function load(k,loop=false){
  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.loop=loop;v.preload='auto';v.setAttribute('muted','');
  v.src=file(k);sky.append(v);return v;
@@ -50,7 +50,7 @@ function draw(f){
  const opacity=Math.max(0,1-f/32);hero.style.opacity=opacity;hero.style.visibility=opacity?'visible':'hidden';
 }
 function tick(now){
- raf=0;if(!enabled||document.hidden)return;
+ raf=0;if(!enabled||waiting||document.hidden)return;
  const dt=last?Math.min(65,now-last):16;last=now;
  pos+=(goal-pos)*(1-Math.exp(-dt/38));if(Math.abs(goal-pos)<.25)pos=goal;
  draw(Math.round(pos));
@@ -58,6 +58,7 @@ function tick(now){
 }
 function queue(){if(!raf&&enabled)raf=requestAnimationFrame(tick)}
 function scroll(){
+ if(enabled&&Math.abs(stage.offsetHeight-$('.screen').offsetHeight-limit)>1){size();return}
  const y=topY(),onSky=y<limit+innerHeight-85;
  root.classList.toggle('on-sky',onSky);
  if(!enabled)return;
@@ -66,7 +67,17 @@ function scroll(){
  if(g!==goal)unloop();
  goal=g;if(waiting){pos=goal;waiting=false}queue()
 }
-function size(){limit=Math.max(1,stage.offsetHeight-$('.screen').offsetHeight);scroll()}
+function size(){
+ const next=Math.max(1,stage.offsetHeight-$('.screen').offsetHeight);
+ if(enabled&&limit>1&&Math.abs(next-limit)>1){
+  // Preserve flight progress when svh changes, including device rotation.
+  const target=goal/719;
+  const flying=!waiting&&goal<719;
+  limit=next;
+  if(flying){scrollTo(0,Math.round(limit*target));pos=goal}
+ }else limit=next;
+ scroll()
+}
 function state(){
  root.classList.toggle('flying',enabled);
  btn.textContent=enabled?'演出を停止':'演出を再開';
@@ -81,7 +92,7 @@ function stop(broken=false){
 }
 function start(initial=false){
  const y=topY(),inStory=y<stage.offsetHeight;
- enabled=true;state();limit=stage.offsetHeight-$('.screen').offsetHeight;
+ enabled=true;waiting=false;state();limit=stage.offsetHeight-$('.screen').offsetHeight;
  if(!initial)scrollTo(0,inStory?saved*limit:y+limit);
  pos=goal=Math.min(719,719*topY()/limit);scroll()
 }
