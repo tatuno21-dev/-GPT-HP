@@ -1,37 +1,96 @@
-(() => {
-  const tour=document.querySelector('.tour'), steps=[...document.querySelectorAll('.tour-step')], frames=[...document.querySelectorAll('.frame')], ui=document.querySelector('.tour-ui');
-  const toggle=document.querySelector('.motion-toggle'), menu=document.querySelector('.menu-toggle'), mobile=document.querySelector('.mobile-nav');
-  const links=[...document.querySelectorAll('.floor-nav a')], progress=document.querySelector('#tour-progress'), name=document.querySelector('#location-name'), counter=document.querySelector('#counter');
-  const mq=matchMedia('(prefers-reduced-motion: reduce)');
-  let enabled=!mq.matches, raf=0, scene=-1, points=[], topbar=70, viewport=0;
-  menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')==='true';menu.setAttribute('aria-expanded',String(!open));mobile.hidden=open;menu.querySelector('span').textContent=open?'＋':'−'});
-  mobile.addEventListener('click',e=>{if(e.target.closest('a')){menu.setAttribute('aria-expanded','false');mobile.hidden=true;menu.querySelector('span').textContent='＋'}});
-  function measure(){topbar=document.querySelector('.masthead').offsetHeight;viewport=window.innerHeight-topbar;points=steps.map(el=>el.getBoundingClientRect().top+window.scrollY-topbar);schedule()}
-  function schedule(){if(!raf)raf=requestAnimationFrame(draw)}
-  function smooth(t){return t*t*(3-2*t)}
-  function draw(){
-    raf=0;if(!enabled||!points.length)return;
-    const y=window.scrollY, rect=tour.getBoundingClientRect(), active=rect.bottom>viewport+topbar*.25&&rect.top<topbar+30;
-    ui.classList.toggle('visible',active);
-    let i=points.findIndex((p,k)=>k<points.length-1&&y>=p&&y<points[k+1]); if(i<0)i=y<points[0]?0:points.length-1;
-    let t=i===points.length-1?0:Math.max(0,Math.min(1,(y-points[i])/(points[i+1]-points[i])));
-    const next=Math.min(i+1,points.length-1), mix=i===next?0:smooth(Math.max(0,Math.min(1,(t-.68)/.32)));
-    const sign=i%2?1:-1;
-    frames.forEach((f,k)=>{
-      if(k!==i&&k!==next){f.style.opacity='0';f.style.visibility='hidden';return}
-      f.style.visibility='visible';
-      const incoming=k===next&&next!==i;
-      f.style.opacity=incoming?String(mix):String(1-mix);
-      // Forward dolly plus gentle lateral camera movement, reversed naturally when scrolling back.
-      f.style.transform=incoming?`translate3d(${sign*(1-mix)*4}%,0,0) scale(${1.12+(1-mix)*.13})`:`translate3d(${-sign*t*2}%,0,0) scale(${1.07+t*.21})`;
-    });
-    const s=mix>.5?next:i;
-    if(s!==scene){scene=s;name.textContent=steps[s].dataset.name;counter.textContent=String(s).padStart(2,'0')+' / 08';links.forEach((a,k)=>{a.classList.toggle('current',k===s);if(k===s)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}
-    progress.style.width=(Math.min(1,(i+t)/(points.length-1))*100)+'%';
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),root=document.documentElement,stage=$('#entrance'),sky=$('#sky'),btn=$('#motion'),hero=$('.hero-text'),menu=$('#menu');
+const vertical=matchMedia('(orientation:portrait)'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const cuts=[0,96,216,336,448,536,624,720],stops=[[215,'S4'],[298,'S5'],[493,'S0']];
+const cache=new Map();
+let enabled=false,saved=0,pos=0,goal=0,active=null,idle=null,hold=0,raf=0,last=0,limit=1,shown=-1,waiting=false;
+const file=k=>'flight/'+(vertical.matches?'P':'W')+k+'.mp4';
+const topY=()=>Math.max(0,window.scrollY);
+function dispose(v){v.onloadeddata=v.onseeked=v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}
+function unloop(){clearTimeout(hold);hold=0;if(idle){dispose(idle);idle=null}}
+function clear(){unloop();for(const v of cache.values())dispose(v);cache.clear();active=null;shown=-1}
+function load(k,loop=false){
+ const v=document.createElement('video');v.muted=true;v.playsInline=true;v.loop=loop;v.preload='auto';v.setAttribute('muted','');
+ v.src=file(k);sky.append(v);return v;
+}
+function obtain(i){
+ if(!cache.has(i)){
+  const v=load(i);cache.set(i,v);
+  v.onloadeddata=v.onseeked=queue;
+  v.onerror=()=>{if(cache.get(i)===v&&index(Math.round(pos))===i)stop(true)};
+ }
+ return cache.get(i)
+}
+function rest(){
+ hold=0;if(idle||!enabled||document.hidden||Math.abs(shown-goal)>1)return;
+ const stopAt=stops.find(([f])=>Math.abs(shown-f)<=2);if(!stopAt)return;
+ const v=idle=load('-'+stopAt[1],true);
+ v.style.transition='opacity .25s';
+ v.onplaying=()=>{if(idle===v)v.classList.add('show')};
+ v.play().catch(()=>{if(idle===v)unloop()});
+}
+function index(f){return cuts.findIndex(c=>c>f)-1}
+function draw(f){
+ const i=index(f),v=obtain(i),local=f-cuts[i];
+ if(v.error){stop(true);return}
+ if(v.readyState>=2&&!v.seeking){
+  if(Math.floor(v.currentTime*24)!==local){v.currentTime=(local+.1)/24}
+  else{
+   if(active!==v){active?.classList.remove('show');active=v;v.classList.add('show')}
+   shown=f;
+   if(!hold&&!idle&&Math.abs(goal-f)<1&&stops.some(([k])=>Math.abs(k-f)<=2))hold=setTimeout(rest,500);
   }
-  function setEnabled(value){enabled=value;document.documentElement.classList.toggle('enhanced',value);document.documentElement.classList.toggle('paused',!value);toggle.textContent=value?'演出を停止':'演出を再開';toggle.setAttribute('aria-pressed',String(!value));if(!value){ui.classList.remove('visible');document.querySelector('.masthead').appendChild(toggle);toggle.style.cssText='color:#183347;border-color:#98aab5';}else{ui.appendChild(toggle);toggle.removeAttribute('style');}requestAnimationFrame(measure)}
-  toggle.addEventListener('click',()=>{const current=steps[Math.max(0,scene)];setEnabled(!enabled);requestAnimationFrame(()=>current.scrollIntoView({behavior:'instant',block:'start'}))});
-  mq.addEventListener?.('change',e=>setEnabled(!e.matches));
-  addEventListener('scroll',schedule,{passive:true});addEventListener('resize',measure,{passive:true});
-  setEnabled(enabled);
+ }
+ if(i<6)obtain(i+1);
+ if(i>0&&local<32)obtain(i-1);
+ for(const [n,m] of cache)if((n>i+1||n<i-1||n===i-1&&local>=32)&&m!==active){cache.delete(n);dispose(m)}
+ $('.rail span').textContent='0'+(i+1);
+ root.style.setProperty('--progress',f/719);
+ const opacity=Math.max(0,1-f/32);hero.style.opacity=opacity;hero.style.visibility=opacity?'visible':'hidden';
+}
+function tick(now){
+ raf=0;if(!enabled||document.hidden)return;
+ const dt=last?Math.min(65,now-last):16;last=now;
+ pos+=(goal-pos)*(1-Math.exp(-dt/38));if(Math.abs(goal-pos)<.25)pos=goal;
+ draw(Math.round(pos));
+ if(pos!==goal)queue();else last=0;
+}
+function queue(){if(!raf&&enabled)raf=requestAnimationFrame(tick)}
+function scroll(){
+ const y=topY(),onSky=y<limit+innerHeight-85;
+ root.classList.toggle('on-sky',onSky);
+ if(!enabled)return;
+ if(y>limit+innerHeight*1.5){if(cache.size)clear();waiting=true;return}
+ const g=Math.min(719,719*y/limit);
+ if(g!==goal)unloop();
+ goal=g;if(waiting){pos=goal;waiting=false}queue()
+}
+function size(){limit=Math.max(1,stage.offsetHeight-$('.screen').offsetHeight);scroll()}
+function state(){
+ root.classList.toggle('flying',enabled);
+ btn.textContent=enabled?'演出を停止':'演出を再開';
+ btn.setAttribute('aria-pressed',String(!enabled));
+}
+function stop(broken=false){
+ const y=topY(),after=y>limit,old=limit;
+ saved=Math.min(y/limit,1);enabled=false;state();clear();
+ hero.style.opacity=1;hero.style.visibility='visible';
+ scrollTo(0,after?y-old:0);size();
+ if(broken)btn.textContent='再読み込み';
+}
+function start(initial=false){
+ const y=topY(),inStory=y<stage.offsetHeight;
+ enabled=true;state();limit=stage.offsetHeight-$('.screen').offsetHeight;
+ if(!initial)scrollTo(0,inStory?saved*limit:y+limit);
+ pos=goal=Math.min(719,719*topY()/limit);scroll()
+}
+document.addEventListener('click',e=>{if(!e.target.closest('summary'))menu.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}});
+btn.hidden=false;btn.onclick=()=>enabled?stop():start();
+addEventListener('scroll',scroll,{passive:true});addEventListener('resize',size);
+vertical.onchange=()=>{clear();size()};
+reduce.onchange=()=>{if(reduce.matches&&enabled)stop()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)unloop();else scroll()});
+if(!reduce.matches&&!navigator.connection?.saveData)start(true);else{state();size()}
 })();
